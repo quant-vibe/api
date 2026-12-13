@@ -1,0 +1,19 @@
+[package]
+name = "quantvibe-trade-gateway-proto"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Pure-Rust, WASM-safe canonical quantvibe.trade_gateway.v1 Protobuf wire definitions"
+keywords = ["protobuf", "trading", "gateway", "wasm"]
+categories = ["encoding", "wasm"]
+
+[dependencies]
+prost.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
