@@ -230,7 +230,10 @@ pub fn is_loopback_host(url: &Url) -> bool {
         }
         Some(Host::Domain(d)) => {
             let lower = d.trim_end_matches('.').to_ascii_lowercase();
-            lower == "localhost" || lower.ends_with(".localhost")
+            lower == "localhost"
+                || lower.ends_with(".localhost")
+                || lower == "ip6-localhost"
+                || lower == "ip6-loopback"
         }
         None => false,
     }
@@ -245,6 +248,29 @@ pub fn is_metadata_domain(domain: &str) -> bool {
         || lower == "instance-data"
         || lower == "internal"
         || lower.ends_with(".internal")
+}
+
+/// Return `true` when `domain` is a non-public, cluster-local, mDNS, or single-label hostname.
+fn is_internal_or_single_label_domain(domain: &str) -> bool {
+    let lower = domain.trim_end_matches('.').to_ascii_lowercase();
+    if !lower.contains('.') {
+        return true;
+    }
+    const INTERNAL_SUFFIXES: &[&str] = &[
+        ".local",
+        ".localdomain",
+        ".home.arpa",
+        ".lan",
+        ".corp",
+        ".intranet",
+        ".svc",
+        ".cluster.local",
+        ".default.svc",
+    ];
+    lower == "kubernetes.default"
+        || INTERNAL_SUFFIXES
+            .iter()
+            .any(|suffix| lower.ends_with(suffix))
 }
 
 /// Validate a single IP address against `policy`.
@@ -306,9 +332,15 @@ pub fn validate_plugin_url(raw: &str, policy: &UrlPolicy) -> Result<Url, Transpo
                     "host must not end with a trailing dot".to_string(),
                 ));
             }
-            if is_loopback_host(&parsed) && !policy.allow_loopback_http {
+            if is_loopback_host(&parsed) {
+                if !policy.allow_loopback_http {
+                    return Err(TransportError::DisallowedHost(
+                        "refusing loopback host unless allow_loopback_http is enabled".to_string(),
+                    ));
+                }
+            } else if !policy.allow_private_ips && is_internal_or_single_label_domain(d) {
                 return Err(TransportError::DisallowedHost(
-                    "refusing loopback host unless allow_loopback_http is enabled".to_string(),
+                    "refusing non-public or single-label internal host".to_string(),
                 ));
             }
         }

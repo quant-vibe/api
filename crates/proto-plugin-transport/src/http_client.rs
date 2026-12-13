@@ -170,6 +170,11 @@ pub struct HttpProtobufClient {
 impl HttpProtobufClient {
     /// Build a new [`HttpProtobufClient`] from `config`.
     pub fn new(mut config: HttpClientConfig) -> Result<Self, TransportError> {
+        if config.connect_timeout.is_zero() || config.timeout.is_zero() {
+            return Err(TransportError::ClientBuild(
+                "connect_timeout and timeout must be non-zero".to_string(),
+            ));
+        }
         config.max_response_bytes = config
             .max_response_bytes
             .clamp(1, DEFAULT_MAX_RESPONSE_BYTES);
@@ -284,6 +289,15 @@ impl HttpProtobufClient {
             }
         };
 
+        if let Some(extra) = extra_headers {
+            for name in extra.keys() {
+                if is_forbidden_request_header(name.as_str()) {
+                    return Err(TransportError::HttpTransport(format!(
+                        "refusing forbidden request header {name}"
+                    )));
+                }
+            }
+        }
         let mut headers = extra_headers.cloned().unwrap_or_default();
         headers
             .entry(CONTENT_TYPE)
@@ -300,6 +314,22 @@ impl HttpProtobufClient {
             .await
             .map_err(|e| TransportError::HttpTransport(e.without_url().to_string()))
     }
+}
+
+fn is_forbidden_request_header(name: &str) -> bool {
+    matches!(
+        name.to_ascii_lowercase().as_str(),
+        "host"
+            | "content-length"
+            | "transfer-encoding"
+            | "connection"
+            | "keep-alive"
+            | "proxy-authenticate"
+            | "proxy-authorization"
+            | "te"
+            | "trailer"
+            | "upgrade"
+    )
 }
 
 fn build_reqwest_client(
