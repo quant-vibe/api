@@ -1,0 +1,78 @@
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+    tags: ["v*"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  rust-ci:
+    name: Rust Format, Clippy, Tests & WASM
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          components: clippy, rustfmt
+          targets: wasm32-unknown-unknown
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Clippy (all features)
+        run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+
+      - name: Clippy (core / no-default-features)
+        run: cargo clippy --workspace --all-targets --no-default-features --locked -- -D warnings
+
+      - name: Test (all features)
+        run: cargo test --workspace --all-features --locked
+
+      - name: Test (core / no-default-features)
+        run: cargo test --workspace --no-default-features --locked
+
+      - name: Check WASM builds
+        run: cargo check --locked --target wasm32-unknown-unknown --no-default-features -p proto-plugin-transport -p quantvibe-trade-gateway-proto
+
+  hygiene:
+    name: Public Clean-Room & Manifest Hygiene
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Verify clean-room manifest invariants
+        run: |
+          set -euo pipefail
+          if grep -rnE 'path\s*=\s*"\.\.' Cargo.toml; then
+            echo "ERROR: External relative path dependency detected in root Cargo.toml"
+            exit 1
+          fi
+          if grep -rnE 'path\s*=\s*"\.\./\.\.' crates/*/Cargo.toml; then
+            echo "ERROR: External relative path dependency escaping workspace detected"
+            exit 1
+          fi
+          if grep -rnE '(-----BEGIN [A-Z ]*PRIVATE KEY-----|sk-proj-[A-Za-z0-9_-]{20,})' README.md Cargo.toml crates/ proto/; then
+            echo "ERROR: Potential committed secret detected"
+            exit 1
+          fi
+          GIT_TERMINAL_PROMPT=0 cargo metadata --locked --format-version 1 >/dev/null

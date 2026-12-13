@@ -1,0 +1,26 @@
+[package]
+name = "proto-plugin-transport"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "WASM-safe length-delimited Protobuf framing and SSRF-hardened HTTP Protobuf RPC transport"
+keywords = ["protobuf", "rpc", "framing", "ssrf", "wasm"]
+categories = ["network-programming", "encoding", "wasm"]
+
+[features]
+default = ["http"]
+http = ["dep:reqwest", "dep:tokio"]
+
+[dependencies]
+prost.workspace = true
+reqwest = { workspace = true, optional = true }
+thiserror.workspace = true
+tokio = { workspace = true, optional = true }
+url.workspace = true
+
+[dev-dependencies]
+flate2.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "net", "io-util", "time", "macros"] }
