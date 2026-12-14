@@ -59,6 +59,8 @@ fn all_gateway_messages_and_rpc_oneofs_round_trip_without_loss() {
         filled_at_utc: String::new(),
         parent_order_id: String::new(),
         legs: vec![],
+        replaces: String::new(),
+        replaced_by: String::new(),
     };
     assert_eq!(
         decode_proto::<ProtoOrder>(&encode_proto(&order)).unwrap(),
@@ -468,6 +470,10 @@ fn all_gateway_messages_and_rpc_oneofs_round_trip_without_loss() {
                         market_value: Some(dec),
                         unrealized_pl: Some(dec),
                         cost_basis: Some(dec),
+                        qty_available: Some(DecimalValue {
+                            units: 7,
+                            nanos: 500_000_000,
+                        }),
                     }],
                 },
             )),
@@ -603,4 +609,67 @@ fn all_gateway_messages_and_rpc_oneofs_round_trip_without_loss() {
     // Append unknown tag 99 varint 1 (forward-compatible server evolution).
     audit_wire.extend_from_slice(&[0x98, 0x06, 0x01]);
     assert_eq!(decode_proto::<FillAuditEvent>(&audit_wire).unwrap(), audit);
+}
+
+#[test]
+fn pending_replace_replaces_replaced_by_and_qty_available_roundtrip_wire_tags() {
+    assert_eq!(ProtoOrderStatus::PendingReplace as i32, 8);
+    assert_eq!(
+        ProtoOrderStatus::try_from(8).unwrap(),
+        ProtoOrderStatus::PendingReplace
+    );
+
+    let pos = ProtoPosition {
+        symbol: "AAPL".to_string(),
+        broker_symbol: "AAPL".to_string(),
+        asset_class: ProtoAssetClass::UsEquity as i32,
+        qty: Some(DecimalValue {
+            units: 100,
+            nanos: 0,
+        }),
+        qty_available: Some(DecimalValue {
+            units: 60,
+            nanos: 500_000_000,
+        }),
+        ..ProtoPosition::default()
+    };
+    let pos_bytes = encode_proto(&pos);
+    // Field 11 length-delimited key: (11 << 3) | 2 = 90 (0x5a).
+    assert!(
+        pos_bytes.contains(&0x5a),
+        "encoded ProtoPosition must carry tag 11 (qty_available)"
+    );
+    let pos_decoded: ProtoPosition = decode_proto(&pos_bytes).unwrap();
+    assert_eq!(pos_decoded, pos);
+
+    // Omitted qty_available decodes backwards-compatibly to None.
+    let legacy_pos = ProtoPosition {
+        symbol: "MSFT".to_string(),
+        qty: Some(DecimalValue {
+            units: 10,
+            nanos: 0,
+        }),
+        ..ProtoPosition::default()
+    };
+    let legacy_pos_decoded: ProtoPosition = decode_proto(&encode_proto(&legacy_pos)).unwrap();
+    assert_eq!(legacy_pos_decoded.qty_available, None);
+
+    let order = ProtoOrder {
+        id: "ord-new-2".to_string(),
+        symbol: "AAPL".to_string(),
+        status: ProtoOrderStatus::PendingReplace as i32,
+        raw_status: "pending_replace".to_string(),
+        replaces: "ord-old-1".to_string(),
+        replaced_by: "ord-next-3".to_string(),
+        ..ProtoOrder::default()
+    };
+    let order_bytes = encode_proto(&order);
+    let order_decoded: ProtoOrder = decode_proto(&order_bytes).unwrap();
+    assert_eq!(order_decoded, order);
+    assert_eq!(
+        order_decoded.status,
+        ProtoOrderStatus::PendingReplace as i32
+    );
+    assert_eq!(order_decoded.replaces, "ord-old-1");
+    assert_eq!(order_decoded.replaced_by, "ord-next-3");
 }

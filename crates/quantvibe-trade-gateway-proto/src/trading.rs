@@ -150,6 +150,8 @@ pub struct ProtoPosition {
     pub unrealized_pl: Option<DecimalValue>,
     #[prost(message, optional, tag = "10")]
     pub cost_basis: Option<DecimalValue>,
+    #[prost(message, optional, tag = "11")]
+    pub qty_available: Option<DecimalValue>,
 }
 
 #[derive(Clone, PartialEq, Eq, prost::Message)]
@@ -224,6 +226,10 @@ pub struct ProtoOrder {
     pub parent_order_id: String,
     #[prost(message, repeated, tag = "25")]
     pub legs: Vec<ProtoOrder>,
+    #[prost(string, tag = "26")]
+    pub replaces: String,
+    #[prost(string, tag = "27")]
+    pub replaced_by: String,
 }
 
 #[derive(Clone, PartialEq, Eq, prost::Message)]
