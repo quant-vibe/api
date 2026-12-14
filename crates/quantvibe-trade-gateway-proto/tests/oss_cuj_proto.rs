@@ -167,6 +167,13 @@ fn canonical_proto_has_zero_duplicate_tags_and_matches_rust_enum_and_rpc_contrac
         ProtoOrderStatus::Rejected as i32
     );
     assert_eq!(
+        enums["OrderStatus"]["ORDER_STATUS_PENDING_REPLACE"],
+        ProtoOrderStatus::PendingReplace as i32
+    );
+    assert_eq!(messages["Position"]["qty_available"], 11);
+    assert_eq!(messages["Order"]["replaces"], 26);
+    assert_eq!(messages["Order"]["replaced_by"], 27);
+    assert_eq!(
         enums["PluginTransport"]["PLUGIN_TRANSPORT_HTTP_PROTOBUF"],
         ProtoPluginTransport::HttpProtobuf as i32
     );

@@ -79,6 +79,7 @@ enum OrderStatus {
   ORDER_STATUS_CANCELED = 5;
   ORDER_STATUS_EXPIRED = 6;
   ORDER_STATUS_REJECTED = 7;
+  ORDER_STATUS_PENDING_REPLACE = 8;
 }
 
 enum PluginTransport {
@@ -166,6 +167,7 @@ message Position {
   DecimalValue market_value = 8;
   DecimalValue unrealized_pl = 9;
   optional DecimalValue cost_basis = 10;
+  optional DecimalValue qty_available = 11;
 }
 
 message ListPositionsResponse {
@@ -207,6 +209,8 @@ message Order {
   string filled_at_utc = 23;
   string parent_order_id = 24;
   repeated Order legs = 25;
+  string replaces = 26;
+  string replaced_by = 27;
 }
 
 message ListOrdersResponse {

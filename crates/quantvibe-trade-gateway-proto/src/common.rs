@@ -156,6 +156,7 @@ pub enum ProtoOrderStatus {
     Canceled = 5,
     Expired = 6,
     Rejected = 7,
+    PendingReplace = 8,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, prost::Enumeration)]
